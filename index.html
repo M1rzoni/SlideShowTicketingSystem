@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Brutalni 3D Flowchart</title>
+    
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Font Awesome za ikone -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #0a0a0f;
+            color: #fff;
+        }
+
+        /* 3D Canvas pozadina */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* Glavni overlay */
+        .overlay {
+            position: relative;
+            z-index: 10;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(10, 10, 15, 0.6);
+            backdrop-filter: blur(2px);
+            overflow-y: auto;
+        }
+
+        h1 {
+            font-size: 4rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #ff3366, #ff6b35, #ffd700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 40px rgba(255, 51, 102, 0.4);
+            letter-spacing: 4px;
+            margin-bottom: 10px;
+            animation: pulseGlow 3s ease-in-out infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { text-shadow: 0 0 40px rgba(255, 51, 102, 0.4); }
+            50% { text-shadow: 0 0 80px rgba(255, 51, 102, 0.8), 0 0 120px rgba(255, 107, 53, 0.4); }
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            color: #aaa;
+            margin-bottom: 30px;
+            letter-spacing: 2px;
+            border-bottom: 2px solid #ff3366;
+            padding-bottom: 10px;
+        }
+
+        /* Galerija slika - 3D kartice */
+        .image-gallery {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 40px;
+        }
+
+        .image-card {
+            width: 220px;
+            height: 280px;
+            perspective: 1000px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .image-card:hover {
+            transform: scale(1.05) translateY(-10px);
+        }
+
+        .image-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 51, 102, 0.4);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.8), 0 0 30px rgba(255, 51, 102, 0.2);
+            transition: all 0.4s ease;
+            background: #1a1a2e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transform-style: preserve-3d;
+            transform: rotateY(0deg) rotateX(5deg);
+        }
+
+        .image-card:hover .image-card-inner {
+            transform: rotateY(10deg) rotateX(0deg) scale(1.02);
+            border-color: #ffd700;
+            box-shadow: 0 30px 60px rgba(255, 51, 102, 0.5), 0 0 60px rgba(255, 215, 0, 0.3);
+        }
+
+        .image-card-inner i {
+            font-size: 4rem;
+            color: #ff3366;
+            margin-bottom: 15px;
+            text-shadow: 0 0 30px rgba(255, 51, 102, 0.6);
+        }
+
+        .image-card-inner .placeholder-img {
+            width: 100%;
+            height: 160px;
+            background: linear-gradient(135deg, #2a2a4e, #1a1a2e);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: #555;
+            border-bottom: 2px solid #ff3366;
+        }
+
+        .image-card-inner .card-label {
+            padding: 15px;
+            font-weight: 700;
+            font-size: 1.1rem;
+            text-align: center;
+            color: #fff;
+            background: rgba(0,0,0,0.5);
+            width: 100%;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .image-card-inner .card-label small {
+            display: block;
+            font-weight: 300;
+            font-size: 0.7rem;
+            color: #ff6b35;
+            margin-top: 5px;
+        }
+
+        /* Flowchart kontejner */
+        .flowchart-container {
+            width: 100%;
+            max-width: 1200px;
+            background: rgba(20, 20, 40, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 30px;
+            padding: 30px 20px;
+            border: 1px solid rgba(255, 51, 102, 0.3);
+            box-shadow: 0 0 60px rgba(255, 51, 102, 0.1);
+            margin-top: 10px;
+        }
+
+        .flowchart-title {
+            text-align: center;
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 30px;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .flowchart-title i {
+            margin-right: 15px;
+            color: #ff3366;
+        }
+
+        /* Flowchart grid */
+        .flow-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            align-items: stretch;
+        }
+
+        .flow-node {
+            background: linear-gradient(145deg, #1e1e3a, #12122a);
+            border-radius: 20px;
+            padding: 25px 15px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            min-height: 160px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .flow-node:hover {
+            transform: translateY(-10px) scale(1.02);
+            border-color: #ff3366;
+            box-shadow: 0 20px 50px rgba(255, 51, 102, 0.3);
+        }
+
+        .flow-node .node-icon {
+            font-size: 2.8rem;
+            margin-bottom: 15px;
+            color: #ff3366;
+            text-shadow: 0 0 30px rgba(255, 51, 102, 0.4);
+        }
+
+        .flow-node .node-label {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .flow-node .node-desc {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .flow-node .node-badge {
+            position: absolute;
+            top: -12px;
+            right: -12px;
+            background: #ff3366;
+            color: #fff;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 900;
+            box-shadow: 0 0 20px rgba(255, 51, 102, 0.6);
+        }
+
+        /* Strelica između nodova (vizualna) */
+        .flow-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            color: #ff6b35;
+            text-shadow: 0 0 30px rgba(255, 107, 53, 0.4);
+            animation: arrowPulse 1.5s ease-in-out infinite;
+            min-width: 60px;
+        }
+
+        @keyframes arrowPulse {
+            0%, 100% { transform: translateX(0); opacity: 0.6; }
+            50% { transform: translateX(10px); opacity: 1; }
+        }
+
+        /* Responsive: na manjim ekranima strelice idu dolje */
+        @media (max-width: 768px) {
+            .flow-grid {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            .flow-arrow {
+                transform: rotate(90deg);
+                min-height: 40px;
+            }
+            h1 { font-size: 2.2rem; }
+            .image-card { width: 160px; height: 220px; }
+        }
+
+        /* Scrollbar stil */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0a0a0f; }
+        ::-webkit-scrollbar-thumb { background: #ff3366; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #ff6b35; }
+
+        /* Dugme za dodavanje slike */
+        .add-btn {
+            background: linear-gradient(135deg, #ff3366, #ff6b35);
+            border: none;
+            padding: 14px 40px;
+            border-radius: 50px;
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 30px rgba(255, 51, 102, 0.4);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .add-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 50px rgba(255, 51, 102, 0.7);
+        }
+
+        .add-btn i {
+            margin-right: 12px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D pozadina -->
+    <div id="bg-canvas"></div>
+
+    <!-- Glavni sadržaj -->
+    <div class="overlay">
+        <h1>⚡ Brutal 3D</h1>
+        <p class="subtitle">Frontend → Backend Flow</p>
+
+        <!-- Galerija slika (klikom se dodaje nova) -->
+        <button class="add-btn" id="addImageBtn">
+            <i class="fas fa-plus-circle"></i> Dodaj sliku
+        </button>
+
+        <div class="image-gallery" id="imageGallery">
+            <!-- Kartice se dinamički dodaju ovdje -->
+        </div>
+
+        <!-- Flowchart -->
+        <div class="flowchart-container">
+            <div class="flowchart-title">
+                <i class="fas fa-code-branch"></i> PUTANJA PODATAKA
+            </div>
+
+            <div class="flow-grid" id="flowGrid">
+                <!-- Node 1: Frontend -->
+                <div class="flow-node">
+                    <span class="node-badge">1</span>
+                    <div class="node-icon"><i class="fas fa-laptop-code"></i></div>
+                    <div class="node-label">Frontend</div>
+                    <div class="node-desc">React / Vue / HTML<br/>Korisnički interfejs</div>
+                </div>
+
+                <div class="flow-arrow"><i class="fas fa-arrow-right"></i></div>
+
+                <!-- Node 2: API poziv -->
+                <div class="flow-node">
+                    <span class="node-badge">2</span>
+                    <div class="node-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                    <div class="node-label">API Request</div>
+                    <div class="node-desc">Fetch / Axios<br/>HTTP poziv</div>
+                </div>
+
+                <div class="flow-arrow"><i class="fas fa-arrow-right"></i></div>
+
+                <!-- Node 3: Backend -->
+                <div class="flow-node">
+                    <span class="node-badge">3</span>
+                    <div class="node-icon"><i class="fas fa-server"></i></div>
+                    <div class="node-label">Backend</div>
+                    <div class="node-desc">Node.js / Python<br/>Poslovna logika</div>
+                </div>
+
+                <div class="flow-arrow"><i class="fas fa-arrow-right"></i></div>
+
+                <!-- Node 4: Baza -->
+                <div class="flow-node">
+                    <span class="node-badge">4</span>
+                    <div class="node-icon"><i class="fas fa-database"></i></div>
+                    <div class="node-label">Database</div>
+                    <div class="node-desc">SQL / MongoDB<br/>Trajno skladište</div>
+                </div>
+
+                <div class="flow-arrow"><i class="fas fa-arrow-right"></i></div>
+
+                <!-- Node 5: Response -->
+                <div class="flow-node">
+                    <span class="node-badge">5</span>
+                    <div class="node-icon"><i class="fas fa-reply-all"></i></div>
+                    <div class="node-label">Response</div>
+                    <div class="node-desc">JSON podaci<br/>Natrag na UI</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. BRUTALNA 3D POZADINA (Three.js)
+        // ============================================================
+        (function init3DBackground() {
+            const container = document.getElementById('bg-canvas');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a0f);
+
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 30;
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Light
+            const light = new THREE.PointLight(0xff3366, 1.5, 50);
+            light.position.set(10, 10, 10);
+            scene.add(light);
+
+            const light2 = new THREE.PointLight(0x3366ff, 1.5, 50);
+            light2.position.set(-10, -5, 10);
+            scene.add(light2);
+
+            // Geometrija: Torus Knot (brutalno 3D)
+            const geometry = new THREE.TorusKnotGeometry(3, 0.8, 128, 16);
+            const material = new THREE.MeshPhongMaterial({
+                color: 0xff3366,
+                emissive: 0x441122,
+                wireframe: false,
+                shininess: 60,
+                transparent: true,
+                opacity: 0.7,
+            });
+            const knot = new THREE.Mesh(geometry, material);
+            knot.position.x = -6;
+            knot.position.y = 2;
+            scene.add(knot);
+
+            // Drugi objekt: kocka sa šiljcima
+            const geo2 = new THREE.IcosahedronGeometry(2.5, 1);
+            const mat2 = new THREE.MeshPhongMaterial({
+                color: 0x3366ff,
+                emissive: 0x112244,
+                wireframe: false,
+                shininess: 80,
+                transparent: true,
+                opacity: 0.6,
+            });
+            const ico = new THREE.Mesh(geo2, mat2);
+            ico.position.x = 7;
+            ico.position.y = -1;
+            scene.add(ico);
+
+            // Čestice (zviždaci)
+            const particlesGeo = new THREE.BufferGeometry();
+            const particlesCount = 1200;
+            const posArray = new Float32Array(particlesCount * 3);
+            for (let i = 0; i < particlesCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 80;
+            }
+            particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const particlesMat = new THREE.PointsMaterial({
+                size: 0.08,
+                color: 0xff6b35,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending,
+            });
+            const particles = new THREE.Points(particlesGeo, particlesMat);
+            scene.add(particles);
+
+            // Rotacija i animacija
+            let time = 0;
+            function animate() {
+                requestAnimationFrame(animate);
+                time += 0.005;
+
+                knot.rotation.x = time * 0.3;
+                knot.rotation.y = time * 0.5;
+                ico.rotation.x = time * 0.4;
+                ico.rotation.y = time * 0.3;
+                particles.rotation.y = time * 0.02;
+
+                // Lagano pomicanje kamere
+                camera.position.x = Math.sin(time * 0.1) * 2;
+                camera.position.y = Math.sin(time * 0.15) * 1.5;
+                camera.lookAt(0, 0, 0);
+
+                renderer.render(scene, camera);
+            }
+
+            animate();
+
+            // Resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        })();
+
+
+        // ============================================================
+        // 2. GALERIJA SLIKA (dodavanje i prikaz)
+        // ============================================================
+        const gallery = document.getElementById('imageGallery');
+        const addBtn = document.getElementById('addImageBtn');
+
+        // Početne slike (placeholder)
+        const initialImages = [
+            { icon: 'fa-solid fa-image', label: 'Frontend kod', sub: 'React komponente' },
+            { icon: 'fa-solid fa-code', label: 'API integracija', sub: 'REST / GraphQL' },
+            { icon: 'fa-solid fa-database', label: 'Backend logika', sub: 'Node.js / Python' },
+        ];
+
+        let imageCounter = initialImages.length;
+
+        function createImageCard(icon, label, sub) {
+            const card = document.createElement('div');
+            card.className = 'image-card';
+            card.innerHTML = `
+                <div class="image-card-inner">
+                    <div class="placeholder-img">
+                        <i class="${icon}"></i>
+                    </div>
+                    <div class="card-label">
+                        ${label}
+                        <small>${sub || ''}</small>
+                    </div>
+                </div>
+            `;
+            // Klik na karticu -> prikazuje u flowu (highlight)
+            card.addEventListener('click', () => {
+                alert(`🔍 Prikazujem detalje za: ${label}\nOvdje bi išao tvoj flow za ovu sliku.`);
+                // Ovdje možeš dodatno otvoriti modal ili detaljniji prikaz
+            });
+            return card;
+        }
+
+        // Inicijalno punjenje
+        initialImages.forEach(img => {
+            gallery.appendChild(createImageCard(img.icon, img.label, img.sub));
+        });
+
+        // Dodavanje nove slike
+        addBtn.addEventListener('click', () => {
+            imageCounter++;
+            const newIcon = 'fa-solid fa-image';
+            const newLabel = `Slika ${imageCounter}`;
+            const newSub = `Uploaded #${imageCounter}`;
+            gallery.appendChild(createImageCard(newIcon, newLabel, newSub));
+            
+            // Mala animacija
+            addBtn.style.transform = 'scale(0.9)';
+            setTimeout(() => addBtn.style.transform = '', 200);
+        });
+
+        // ============================================================
+        // 3. FLOWCHART INTERAKTIVNOST (dodatni efekti)
+        // ============================================================
+        const nodes = document.querySelectorAll('.flow-node');
+        nodes.forEach((node, index) => {
+            node.addEventListener('click', () => {
+                // Reset
+                nodes.forEach(n => n.style.borderColor = 'rgba(255,255,255,0.05)');
+                // Highlight
+                node.style.borderColor = '#ffd700';
+                node.style.boxShadow = '0 0 50px rgba(255, 215, 0, 0.5)';
+                
+                // Prikaz poruke
+                const label = node.querySelector('.node-label')?.textContent || 'Node';
+                alert(`📍 Trenutni korak: ${label}\nPogledaj kako podaci putuju kroz sistem.`);
+            });
+        });
+
+        console.log('🔥 Brutal 3D Flowchart spreman!');
+        console.log('Dodaj slike i prati putanju Frontend → Backend.');
+    </script>
+
+</body>
+</html>
